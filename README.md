@@ -74,3 +74,5 @@ This project is licensed under the Apache License 2.0. See the LICENSE file for 
 ## Author
 
 Developed by **Crypto Tracers LLC**
+
+GitHub Copilot used for inline comments.
