@@ -5,69 +5,33 @@
 
 ## Overview
 
-The **Python Package and Library Manager** is a graphical tool that makes it easy to manage Python packages, libraries, and environments. It enables users to install, uninstall, upgrade, repair packages and libraries, and to check the status of Python packages using pip.
+The **Python Package and Library Manager** is a graphical tool that makes it easy to manage Python packages, libraries, and environments. It enables users to install, uninstall, upgrade, repair packages and libraries, and to check the status of Python packages using pip. All pip operations run in a background thread, keeping the interface responsive.
 
-All `pip` operations run in a **background thread**, keeping the interface fully responsive even during long installations or updates.
+## Security / Warning
+
+WARNING: Installing third-party packages or running requirements.txt files may execute code from external sources. Always review requirements files and package sources before installing. The app now shows a prominent warning in the UI and asks for confirmation before running potentially destructive or wide-impact operations such as uninstalling packages, installing from a requirements file, or upgrading all outdated packages.
 
 ## Features
 
-### Packages Tab
-
-Perform common package operations:
-
-- **Install package**
-
-  ```bash
-  pip install <package>
-  ```
-- **Install with --upgrade**
-- **Uninstall package**
-
-  ```bash
-  pip uninstall -y <package>
-  ```
-- **Install from requirements.txt**
-- **Check if installed**
-
-  ```bash
-  pip show <package>
-  ```
-- **Check version**
-- **Show installed packages**
-
-  ```bash
-  pip list
-  ```
-
-### Updates Tab
-
-- **Check for updates**
-  ```bash
-  pip list --outdated --format=columns
-  ```
-- **Update all outdated packages**
-  - Reads outdated packages via JSON
-  - Builds a unified update command
-  - Upgrades everything in one process
-  - Streams output to the GUI
-
-### Tools Tab
-
-Fix pip using a one-click repair sequence:
-
-```bash
-python -m pip install --upgrade pip
-python -m pip check
-python -m pip cache purge
-```
-
-### General Features
-
-- Live pip output window
-- Status label + progress bar
-- Buttons disable during tasks
-- Uses `sys.executable`
-- Threaded design prevents freezing
+- Packages Tab
+  - Install package (with optional --upgrade)
+  - Uninstall package (asks for confirmation)
+  - Install from requirements.txt (asks for confirmation)
+  - Check if installed (pip show)
+  - Check version (pip show)
+  - Show installed packages (pip list)
+- Updates Tab
+  - Check for updates (pip list --outdated)
+  - Update all outdated packages (asks for confirmation, robust JSON parsing)
+- Tools Tab
+  - Fix pip environment (upgrade pip, pip check, pip cache purge)
+- General
+  - Live pip output window (streamed)
+  - Status label + progress bar
+  - Buttons disabled during tasks to prevent overlaps
+  - Uses sys.executable to run pip in the same interpreter
+  - Threaded design prevents freezing
+  - Save Log button: save the current pip output to a text file
 
 ## Installation
 
@@ -79,29 +43,7 @@ python "Python Manager.py"
 
 ## Usage
 
-### Packages Tab
-
-- Install/uninstall packages
-- Install from requirements.txt
-- Check versions
-- List installed libraries
-
-### Updates Tab
-
-- Scan for outdated packages
-- Update all outdated packages
-
-### Tools Tab
-
-- Run “Fix pip environment”
-
-### Output Window
-
-Streams pip output live.
-
-### Interpreter Info
-
-Shows the Python installation being managed.
+See the in-app UI. Note the security warning and confirm dialogs for destructive actions.
 
 ## Build a Standalone EXE
 
@@ -123,55 +65,9 @@ Add icon:
 pyinstaller --onefile --noconsole --icon=python_manager.ico --name "PythonManager" "Python Manager.py"
 ```
 
-## Troubleshooting
+## License
 
-### 1. Dependency Resolver Warnings
-
-Happens when pip installs something that breaks another package’s requirements.
-
-Fix:
-
-```bash
-pip uninstall <package>
-```
-
-Or use a separate venv.
-
-### 2. Permission Errors (Windows)
-
-Use Admin or a venv:
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-python "Python Manager.py"
-```
-
-### 3. “No module named pip”
-
-Run Fix pip environment or reinstall Python.
-
-### 4. GUI Freezing
-
-Wait for pip (large downloads), or restart GUI.
-
-### 5. Wrong Interpreter
-
-App shows:
-
-```
-Using Python: C:\Path\To\python.exe
-```
-
-Activate desired venv first.
-
-### 6. Update-all failures
-
-Try:
-
-```bash
-pip install --upgrade <package>
-```
+This project is licensed under the Apache License 2.0. See the LICENSE file for details.
 
 ## Author
 
