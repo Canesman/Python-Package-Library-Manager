@@ -60,6 +60,14 @@ class PythonManagerGUI(tk.Tk):
         # ---- Tools tab ----
         self._build_tools_tab()
 
+        # Prominent security warning about installing third-party packages
+        warning_text = (
+            "WARNING: Installing third-party packages or running requirements files "
+            "may install untrusted code. Review package sources before installing."
+        )
+        self.warning_label = ttk.Label(main_frame, text=warning_text, foreground="red", wraplength=900)
+        self.warning_label.pack(anchor="w", pady=(0, 5))
+
         # Status label (shows current operation status)
         self.status_var = tk.StringVar(value="Status: Idle")
         self.status_label = ttk.Label(main_frame, textvariable=self.status_var)
@@ -90,6 +98,10 @@ class PythonManagerGUI(tk.Tk):
             text=f"Using Python: {python_path}",
             font=("Segoe UI", 8)
         ).pack(side=tk.LEFT)
+
+        # Save Log button at the bottom-right
+        self.save_log_button = ttk.Button(info_frame, text="Save Log", command=self.save_log)
+        self.save_log_button.pack(side=tk.RIGHT)
 
     # ================== UI BUILDERS ==================
 
@@ -697,9 +709,25 @@ class PythonManagerGUI(tk.Tk):
         self.worker_thread = threading.Thread(target=target, daemon=True)
         self.worker_thread.start()
 
+    def save_log(self):
+        """Save the current output box contents to a file chosen by the user."""
+        path = filedialog.asksaveasfilename(
+            title="Save log as",
+            defaultextension=".txt",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            content = self.output_box.get("1.0", tk.END)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            self.append_output(f"\nLog saved to: {path}\n")
+        except Exception as e:
+            self.append_output(f"\nFailed to save log: {e}\n")
+
 
 if __name__ == "__main__":
     # Entry point for the application
     app = PythonManagerGUI()
     app.mainloop()
-
