@@ -5,17 +5,20 @@ import sys
 import subprocess
 import threading
 import json
-import queue  # <-- fixed: for thread-safe communication from workers to GUI
+import queue  # thread-safe communication from workers to GUI
+from typing import Optional
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
 from tkinter import filedialog
+from subprocess import CalledProcessError
 
 # Default value used when the package entry is empty.
+# NOTE: Use an empty default so we don't accidentally try to pip-install
+# a non-package label. The previous string was risky because it made
+# an accidental install command run against a bogus package name.
 DEFAULT_PACKAGE_NAME = ""
-def get_package_name(self) -> str:
 
-    pass
 
 class PythonManagerGUI(tk.Tk):
     """Main GUI application class for managing Python packages via pip."""
@@ -39,7 +42,8 @@ class PythonManagerGUI(tk.Tk):
 
         # Notebook (tab control) for Packages / Updates / Tools
         self.notebook = ttk.Notebook(main_frame)
-        self.notebook.pack(fill=tk.X, pady=(0, 10))
+        # Let the notebook grow with the window both horizontally and vertically
+        self.notebook.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
 
         # Individual tabs
         self.packages_tab = ttk.Frame(self.notebook)
@@ -101,7 +105,7 @@ class PythonManagerGUI(tk.Tk):
 
         ttk.Label(pkg_frame, text="Package:", font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
 
-        # Text variable for the package name input
+        # Text variable for the package name input (start empty to avoid accidental installs)
         self.package_var = tk.StringVar(value=DEFAULT_PACKAGE_NAME)
         self.pkg_entry = ttk.Entry(pkg_frame, textvariable=self.package_var, width=30)
         self.pkg_entry.pack(side=tk.LEFT, padx=(5, 10))
@@ -241,10 +245,9 @@ class PythonManagerGUI(tk.Tk):
     def get_package_name(self) -> str:
         """
         Returns the current package name from the entry.
-        Falls back to DEFAULT_PACKAGE_NAME if empty.
+        Does NOT substitute a non-package placeholder; returns an empty string if nothing entered.
         """
-        name = self.package_var.get().strip()
-        return name or DEFAULT_PACKAGE_NAME
+        return self.package_var.get().strip()
 
     def clear_output(self):
         """Clear the pip output text box (main-thread only)."""
@@ -328,7 +331,7 @@ class PythonManagerGUI(tk.Tk):
             # Progress bar may not be available in some edge cases
             pass
 
-    def end_task(self, final_status: str | None = None):
+    def end_task(self, final_status: Optional[str] = None):
         """
         Wrap up a long-running task:
         - update final status (if provided)
@@ -407,6 +410,7 @@ class PythonManagerGUI(tk.Tk):
         """Handle 'Install package' button click."""
         pkg = self.get_package_name()
         if not pkg:
+            self.append_output("Please enter a package name.\n")
             return
 
         cmd = [sys.executable, "-m", "pip", "install"]
@@ -420,6 +424,12 @@ class PythonManagerGUI(tk.Tk):
         """Handle 'Uninstall package' button click."""
         pkg = self.get_package_name()
         if not pkg:
+            self.append_output("Please enter a package name.\n")
+            return
+
+        # Confirm destructive action
+        if not messagebox.askyesno("Confirm uninstall", f"Are you sure you want to uninstall '{pkg}'?"):
+            self.append_output(f"Uninstall of {pkg} cancelled by user.\n")
             return
 
         cmd = [sys.executable, "-m", "pip", "uninstall", "-y", pkg]
@@ -434,6 +444,11 @@ class PythonManagerGUI(tk.Tk):
         if not path:
             return
 
+        # Confirm running an external requirements file
+        if not messagebox.askyesno("Confirm install from requirements", f"Install packages from:\n{path}?"):
+            self.append_output("Install from requirements cancelled by user.\n")
+            return
+
         cmd = [sys.executable, "-m", "pip", "install", "-r", path]
         self.start_pip_task(cmd, f"Install from {path}")
 
@@ -446,6 +461,7 @@ class PythonManagerGUI(tk.Tk):
         """Run 'pip show <package>' to see if a package is installed."""
         pkg = self.get_package_name()
         if not pkg:
+            self.append_output("Please enter a package name.\n")
             return
 
         cmd = [sys.executable, "-m", "pip", "show", pkg]
@@ -455,6 +471,7 @@ class PythonManagerGUI(tk.Tk):
         """Run 'pip show <package>' to see its version and details."""
         pkg = self.get_package_name()
         if not pkg:
+            self.append_output("Please enter a package name.\n")
             return
 
         cmd = [sys.executable, "-m", "pip", "show", pkg]
@@ -470,9 +487,18 @@ class PythonManagerGUI(tk.Tk):
     def update_all_outdated(self):
         """
         Find all outdated packages via JSON and upgrade them in a single pip command.
+        This function now:
+        - captures 'pip list --outdated --format=json' output reliably,
+        - attempts to locate the JSON array in the captured output and parse it,
+        - then streams the upgrade step output for visibility.
         """
         # Avoid overlapping tasks
         if self.worker_thread and self.worker_thread.is_alive():
+            return
+
+        # Ask for confirmation before upgrading everything
+        if not messagebox.askyesno("Confirm update all", "This will upgrade all outdated packages. Continue?"):
+            self.append_output("Update-all cancelled by user.\n")
             return
 
         action_label = "Update all outdated packages"
@@ -480,7 +506,7 @@ class PythonManagerGUI(tk.Tk):
 
         def target():
             try:
-                # Step 1: get outdated packages as JSON
+                # Step 1: get outdated packages as JSON (capture whole output to avoid parse issues)
                 list_cmd = [
                     sys.executable,
                     "-m",
@@ -491,37 +517,32 @@ class PythonManagerGUI(tk.Tk):
                 ]
                 self.append_output(f"Getting outdated packages:\n{' '.join(list_cmd)}\n\n")
 
-                proc = subprocess.Popen(
-                    list_cmd,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                    bufsize=1,
-                )
-
-                json_output = ""
-                for line in proc.stdout:
-                    json_output += line
-                    self.append_output(line)
-
-                proc.wait()
-
-                # If pip list failed, abort the update-all process
-                if proc.returncode != 0:
-                    self.append_output(
-                        f"\nFailed to get outdated packages (exit code {proc.returncode}).\n"
-                    )
+                try:
+                    output = subprocess.check_output(list_cmd, stderr=subprocess.STDOUT, text=True)
+                    # Show the raw output in the UI
+                    self.append_output(output)
+                except CalledProcessError as e:
+                    # pip returned non-zero while listing; show combined output and abort.
+                    self.append_output(e.output or f"\nCommand failed with exit code {e.returncode}\n")
                     self.after(
                         0,
                         lambda: self.end_task(
-                            f"Status: Failed to get outdated packages (exit code {proc.returncode})"
+                            f"Status: Failed to get outdated packages (exit code {e.returncode})"
                         ),
                     )
                     return
 
-                # Parse JSON into Python objects
+                # Robustly find the JSON array inside output (some pip outputs may have extra warnings)
+                start = output.find('[')
+                end = output.rfind(']')
+                if start == -1 or end == -1 or end < start:
+                    self.append_output("\nCould not find JSON output from pip. Aborting update-all.\n")
+                    self.after(0, lambda: self.end_task("Status: JSON parse error"))
+                    return
+
+                json_text = output[start:end + 1]
                 try:
-                    outdated_data = json.loads(json_output)
+                    outdated_data = json.loads(json_text)
                 except Exception as e:
                     self.append_output(f"\n\nJSON parsing error: {e}\n")
                     self.after(0, lambda: self.end_task("Status: JSON parse error"))
@@ -540,7 +561,7 @@ class PythonManagerGUI(tk.Tk):
                     "\nOutdated packages detected:\n  " + ", ".join(outdated_pkgs) + "\n"
                 )
 
-                # Step 2: upgrade them all in one command
+                # Step 2: upgrade them all in one command and stream output
                 cmd = [
                     sys.executable,
                     "-m",
@@ -685,5 +706,3 @@ if __name__ == "__main__":
     # Entry point for the application
     app = PythonManagerGUI()
     app.mainloop()
-
-
