@@ -12,8 +12,14 @@ from tkinter.scrolledtext import ScrolledText
 from tkinter import filedialog
 
 # Default value used when the package entry is empty.
-DEFAULT_PACKAGE_NAME = "Python Package and Library Manager"
-
+DEFAULT_PACKAGE_NAME = ""
+def get_package_name(self) -> str:
+    return self.package_var.get().strip()
+# and before starting install/uninstall:
+pkg = self.get_package_name()
+if not pkg:
+    self.append_output("Please enter a package name.\n")
+    return
 
 class PythonManagerGUI(tk.Tk):
     """Main GUI application class for managing Python packages via pip."""
@@ -683,3 +689,4 @@ if __name__ == "__main__":
     # Entry point for the application
     app = PythonManagerGUI()
     app.mainloop()
+
