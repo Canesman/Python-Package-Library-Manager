@@ -7,6 +7,8 @@
 
 The **Python Package and Library Manager** is a graphical tool that makes it easy to manage Python packages, libraries, and environments. It enables users to install, uninstall, upgrade, repair packages and libraries, and to check the status of Python packages using pip. All pip operations run in a background thread, keeping the interface responsive.
 
+Python 3.8+ is recommended
+
 ## Security / Warning
 
 WARNING: Installing third-party packages or running requirements.txt files may execute code from external sources. Always review requirements files and package sources before installing. The app now shows a prominent warning in the UI and asks for confirmation before running potentially destructive or wide-impact operations such as uninstalling packages, installing from a requirements file, or upgrading all outdated packages.
