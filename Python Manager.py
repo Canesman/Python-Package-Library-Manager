@@ -13,10 +13,6 @@ from tkinter.scrolledtext import ScrolledText
 from tkinter import filedialog
 from subprocess import CalledProcessError
 
-# Default value used when the package entry is empty.
-# NOTE: Use an empty default so we don't accidentally try to pip-install
-# a non-package label. The previous string was risky because it made
-# an accidental install command run against a bogus package name.
 DEFAULT_PACKAGE_NAME = ""
 
 
@@ -706,3 +702,4 @@ if __name__ == "__main__":
     # Entry point for the application
     app = PythonManagerGUI()
     app.mainloop()
+
